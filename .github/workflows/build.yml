@@ -28,9 +28,3 @@ jobs:
           name: NanoSonic-Android10
           path: app/build/outputs/apk/debug/app-debug.apk
 
-
-      - name: Simpan file APK hasil rakitan
-        uses: actions/upload-artifact@v4
-        with:
-          name: NanoSonic-Android10
-          path: app/build/outputs/apk/debug/app-debug.apk
