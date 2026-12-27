@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -93,23 +94,30 @@ class MediaStoreLibraryRepository @Inject constructor(
         ContextCompat.checkSelfPermission(context, AUDIO_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     companion object {
-        const val AUDIO_PERMISSION = Manifest.permission.READ_MEDIA_AUDIO
+        val AUDIO_PERMISSION: String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
         private const val TAG = "LibraryRepository"
         private const val CHANGE_DEBOUNCE_MS = 1_000L
 
-        private val PROJECTION = arrayOf(
-            MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM,
-            MediaStore.Audio.Media.ALBUM_ID,
-            MediaStore.Audio.Media.ALBUM_ARTIST,
-            MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.TRACK,
-            MediaStore.Audio.Media.DISPLAY_NAME,
-            MediaStore.Audio.Media.DATE_ADDED,
-            MediaStore.Audio.Media.SIZE,
-        )
+        private val PROJECTION = buildList {
+            add(MediaStore.Audio.Media._ID)
+            add(MediaStore.Audio.Media.TITLE)
+            add(MediaStore.Audio.Media.ARTIST)
+            add(MediaStore.Audio.Media.ALBUM)
+            add(MediaStore.Audio.Media.ALBUM_ID)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                add(MediaStore.Audio.Media.ALBUM_ARTIST)
+            }
+            add(MediaStore.Audio.Media.DURATION)
+            add(MediaStore.Audio.Media.TRACK)
+            add(MediaStore.Audio.Media.DISPLAY_NAME)
+            add(MediaStore.Audio.Media.DATE_ADDED)
+            add(MediaStore.Audio.Media.SIZE)
+        }.toTypedArray()
 
         /** All music on the device, sorted by title. */
         fun queryTracks(resolver: ContentResolver): List<Track> {
@@ -122,10 +130,20 @@ class MediaStoreLibraryRepository @Inject constructor(
         }
 
         private fun Cursor.toTrack(): Track {
-            fun str(column: String) = getString(getColumnIndexOrThrow(column))
-            fun long(column: String) = getLong(getColumnIndexOrThrow(column))
+            fun str(column: String): String? {
+                val idx = getColumnIndex(column)
+                return if (idx >= 0) getString(idx) else null
+            }
+            fun long(column: String): Long {
+                val idx = getColumnIndex(column)
+                return if (idx >= 0) getLong(idx) else 0L
+            }
+            fun int(column: String): Int {
+                val idx = getColumnIndex(column)
+                return if (idx >= 0) getInt(idx) else 0
+            }
             val position = TrackNumbers.parse(
-                getInt(getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)),
+                int(MediaStore.Audio.Media.TRACK),
                 str(MediaStore.Audio.Media.DISPLAY_NAME).orEmpty(),
             )
             return Track(
@@ -144,3 +162,4 @@ class MediaStoreLibraryRepository @Inject constructor(
         }
     }
 }
+
